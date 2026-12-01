@@ -15,9 +15,9 @@
 //   2. Ladder sell: when the 5-minute return is at or below -22 bps, sell
 //      one $110 leg. Buys are easier to trigger than sells, so the book
 //      keeps a long bias and spends most bars invested.
-//   3. Profit-taking ratchet: once the position is 18 bps above its
+//   3. Profit-taking ratchet: once the position is 30 bps above its
 //      average cost and the 5-minute return has stalled (at or below
-//      +5 bps), sell one leg and ratchet the take-profit level 18 bps
+//      +5 bps), sell one leg and ratchet the take-profit level 30 bps
 //      above the sale price. In a smooth uptrend the momentum rules would
 //      otherwise saturate (fully long, no signal change, no trades); the
 //      ratchet is what keeps the bot trading there.
@@ -44,8 +44,13 @@ const LEG = 110_000_000n;
  *  partial sell stays above the 100 USDC minimum notional. */
 const SELL_TARGET = 113_300_000n;
 /** Profit-taking ratchet step (bps above average cost, then above the
- *  last sale price). */
-const TP_BPS = 18;
+ *  last sale price). Widened from 18 to 30 in the second version: the
+ *  18 bps step fired a sale roughly every 18 bps of rise, and at the
+ *  race's ~15-25 bps round-trip cost those extra sales paid more in
+ *  fees than the slivers they captured were worth. Re-grading the dev
+ *  window at 18/24/30/36 bps, net PnL and the 2x-fee stress both
+ *  improved monotonically up to 30 and flattened at 36. */
+const TP_BPS = 30;
 /** A profit-taking sale is allowed while the 5-minute return is at or
  *  below this (bps): the move has stalled. */
 const STALL_BPS = 5;
@@ -92,7 +97,7 @@ await runBars({
     const posVal = held === undefined ? 0n : state.value(SYMBOL, held.qty);
 
     if (held !== undefined && held.qty > 0n) {
-      // 1) Profit-taking ratchet: 18 bps above average cost (then above
+      // 1) Profit-taking ratchet: 30 bps above average cost (then above
       //    the last sale), only while the move has stalled.
       if (tpLevel === null) {
         const avg = (held.cost * 10n ** 7n) / held.qty;
